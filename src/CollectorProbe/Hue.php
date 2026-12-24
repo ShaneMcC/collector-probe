@@ -143,7 +143,7 @@ class Hue extends AbstractProbe {
 
 				if (isset($sensor['children'][$keyInfo['type']])) {
 					$value = call_user_func($keyInfo['value'], $sensor['children'][$keyInfo['type']]);
-					if ($value != null) {
+					if ($value !== null) {
 						$dev['data'][$key] = $value;
 					}
 				}
