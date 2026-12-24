@@ -22,6 +22,17 @@ class Tasmota extends AbstractProbe {
 
 		$status0 = json_decode(@file_get_contents($tasmotaUrl . urlencode('Status 0')), true);
 
+		// Tasmota sometimes drops sections from the start of the "Status 0" response if it is too long (eg, when it
+		// includes a crash dump after an exception), so fetch any sections we need that are missing individually.
+		if (is_array($status0)) {
+			foreach (['Status' => 'Status', 'StatusNET' => 'Status 5', 'StatusSNS' => 'Status 10'] as $section => $command) {
+				if (!isset($status0[$section])) {
+					$sectionData = json_decode(@file_get_contents($tasmotaUrl . urlencode($command)), true);
+					if (isset($sectionData[$section])) { $status0[$section] = $sectionData[$section]; }
+				}
+			}
+		}
+
 		$tasmotaEnergyDataValues['voltage'] = ['type' => 'Voltage', 'value' => function($v) { return $v['Voltage']; }]; // Volts
 		$tasmotaEnergyDataValues['current'] = ['type' => 'Current', 'value' => function($v) { return intval($v['Current'] * 1000); }]; // Amps => Milliamps
 		$tasmotaEnergyDataValues['powerfactor'] = ['type' => 'Factor', 'value' => function($v) { return $v['Factor']; }]; // Power Factor
@@ -32,7 +43,7 @@ class Tasmota extends AbstractProbe {
 
 		$tasmotaEnergyDataValues['todaywh'] = ['type' => 'Today', 'value' => function($v) { return intval($v['Today'] * 1000); }]; // kWH to WH
 
-		if (isset($status0['Status'])) {
+		if (isset($status0['Status']) && isset($status0['StatusNET']['Mac'])) {
 			$dev = [];
 			$dev['name'] = $status0['Status']['DeviceName'];
 			$dev['serial'] = str_replace(':', '', strtolower($status0['StatusNET']['Mac']));
